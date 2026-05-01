@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lehrer Bingo</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial;
+  background: linear-gradient(135deg, #4facfe, #00f2fe);
+  text-align: center;
+  color: white;
+}
+
+/* SCREENS */
+.screen { display: none; }
+.active { display: block; }
+
+/* MENU */
+.card {
+  background: rgba(255,255,255,0.15);
+  backdrop-filter: blur(15px);
+  padding: 30px;
+  border-radius: 20px;
+  width: 340px;
+  margin: 90px auto;
+}
+
+/* INPUT */
+select, button {
+  width: 100%;
+  padding: 12px;
+  margin-top: 10px;
+  border-radius: 10px;
+  border: none;
+  font-size: 16px;
+}
+
+button {
+  background: #ff9800;
+  color: white;
+  cursor: pointer;
+}
+
+/* GAME */
+.game-container {
+  display: flex;
+  justify-content: center;
+  gap: 60px;
+  padding: 20px;
+  flex-wrap: wrap;
+}
+
+.board {
+  width: 340px;
+  background: rgba(255,255,255,0.12);
+  padding: 15px;
+  border-radius: 15px;
+}
+
+/* 🔥 PERFEKTES 5x5 GRID */
+.bingo {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+/* 🔥 QUADRATISCHE FELDER */
+.cell {
+  aspect-ratio: 1 / 1;   /* WICHTIG */
+  background: white;
+  color: black;
+  border-radius: 8px;
+  font-size: 10px;
+  padding: 5px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+
+  overflow: hidden;
+  word-break: break-word;
+
+  cursor: pointer;
+}
+
+.marked { background: lightgreen; }
+
+.bingo-win {
+  background: gold !important;
+  animation: pulse 0.6s;
+}
+
+@keyframes pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+
+/* WIN OVERLAY */
+#winOverlay {
+  position: fixed;
+  inset: 0;
+  display: none;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  background: rgba(0,0,0,0.75);
+  z-index: 999;
+}
+
+#winOverlay h1 {
+  font-size: 40px;
+  margin-bottom: 20px;
+}
+
+.status {
+  margin-top: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- WIN SCREEN -->
+<div id="winOverlay">
+  <h1 id="winnerText"></h1>
+  <button onclick="backToMenu()">🔁 Nochmal spielen</button>
+</div>
+
+<!-- MENU -->
+<div id="menu" class="screen active">
+  <div class="card">
+    <h2>🎓 Lehrer Bingo</h2>
+
+    <select id="mode">
+      <option value="1">1 Spieler</option>
+      <option value="2">2 Spieler</option>
+    </select>
+
+    <select id="winCount">
+      <option value="1">1 Bingo</option>
+      <option value="2">2 Bingos</option>
+      <option value="3">3 Bingos</option>
+      <option value="4">4 Bingos</option>
+    </select>
+
+    <button onclick="start()">Start</button>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="game" class="screen">
+  <div class="game-container" id="container"></div>
+</div>
+
+<script>
+
+const phrases = [
+"Das ist klausurrelevant","Ruhe jetzt","Handys weg","Das kommt dran",
+"Nicht abschreiben","Das ist wichtig","Habt ihr Fragen",
+"Ich sehe alles","Das ist logisch","Jetzt wird gearbeitet",
+"Setzt euch hin","Test kommt","Wir haben keine Zeit",
+"Ich bin enttäuscht","Abi relevant","Ich erkläre einmal",
+"Das ist einfach","Wiederholung","Das ist Pflicht",
+"Bitte zuhören","Schreibt mit","Das ist Stoff",
+"Merken","Wichtig nochmal","Das ist Grundwissen",
+"Das hatten wir schon","Das müsst ihr können"
+];
+
+let winNeeded = 1;
+let gameOver = false;
+let mode = 1;
+
+/* RANDOM */
+function getRandomPhrases(count){
+  const shuffled = [...phrases].sort(()=>Math.random()-0.5);
+  return shuffled.slice(0, count);
+}
+
+/* START */
+function start(){
+
+  mode = +document.getElementById("mode").value;
+  winNeeded = +document.getElementById("winCount").value;
+  gameOver = false;
+
+  document.getElementById("menu").classList.remove("active");
+  document.getElementById("game").classList.add("active");
+
+  const c = document.getElementById("container");
+  c.innerHTML = "";
+
+  createBoard(c,"Spieler 1");
+  if(mode===2) createBoard(c,"Spieler 2");
+}
+
+/* BOARD */
+function createBoard(container,name){
+
+  const board=document.createElement("div");
+  board.className="board";
+
+  const title=document.createElement("h3");
+  title.innerText=name;
+
+  const grid=document.createElement("div");
+  grid.className="bingo";
+
+  const status=document.createElement("div");
+  status.className="status";
+
+  board.appendChild(title);
+  board.appendChild(grid);
+  board.appendChild(status);
+  container.appendChild(board);
+
+  let marked=Array(25).fill(false);
+  let cells=[];
+
+  const list = getRandomPhrases(25);
+
+  for(let i=0;i<25;i++){
+
+    const cell=document.createElement("div");
+    cell.className="cell";
+    cell.innerText=list[i];
+
+    cell.onclick=()=>{
+      if(gameOver) return;
+      marked[i]=!marked[i];
+      cell.classList.toggle("marked");
+      check();
+    };
+
+    grid.appendChild(cell);
+    cells.push(cell);
+  }
+
+  function check(){
+
+    const wins=[
+      [0,1,2,3,4],[5,6,7,8,9],[10,11,12,13,14],
+      [15,16,17,18,19],[20,21,22,23,24],
+      [0,5,10,15,20],[1,6,11,16,21],
+      [2,7,12,17,22],[3,8,13,18,23],
+      [4,9,14,19,24],[0,6,12,18,24],
+      [4,8,12,16,20]
+    ];
+
+    let found=0;
+
+    wins.forEach(w=>{
+      if(w.every(i=>marked[i])) found++;
+    });
+
+    cells.forEach(c=>c.classList.remove("bingo-win"));
+
+    wins.forEach(w=>{
+      if(w.every(i=>marked[i])){
+        w.forEach(i=>cells[i].classList.add("bingo-win"));
+      }
+    });
+
+    status.innerText = found ? `${found}/${winNeeded} Bingos` : "";
+
+    if(found>=winNeeded && !gameOver){
+      win(name);
+    }
+  }
+}
+
+/* WIN */
+function win(name){
+  gameOver=true;
+
+  document.getElementById("winnerText").innerText =
+    "🏆 " + name + " gewinnt!";
+
+  document.getElementById("winOverlay").style.display="flex";
+}
+
+/* 🔁 ZURÜCK */
+function backToMenu(){
+
+  document.getElementById("winOverlay").style.display="none";
+  document.getElementById("game").classList.remove("active");
+  document.getElementById("menu").classList.add("active");
+}
+
+</script>
+
+</body>
+</html>
